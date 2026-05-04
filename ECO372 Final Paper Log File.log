@@ -1,0 +1,266 @@
+-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+      name:  <unnamed>
+       log:  C:\Users\shash\OneDrive - University of Toronto\Desktop\4th Year\Courses\ECO372\to send\ECO372 Final Paper Log File.log
+  log type:  text
+ opened on:  20 Dec 2021, 22:16:25
+
+. do "C:\Users\shash\AppData\Local\Temp\STD4e0c_000000.tmp"
+
+. *-------------------------------------------------------------------------------
+. * Purpose       : A Global Comparison of the Effectiveness of Vaccines and Public Health Interventions on the Battle Against COVID-19
+. * Author        : Shashwat Aggarwal, Hui Jie Feng, Dorje Kongsta, Wendy Yeung
+. * Created       : 05/12/2021            
+. * Updated on: 20/12/2021        
+. *-------------------------------------------------------------------------------
+. clear
+
+. import delimited using owid-covid-data.csv,  clear
+(encoding automatically selected: ISO-8859-1)
+(67 vars, 137,839 obs)
+
+. 
+. *-------------------------------------------------------------------------------
+. * GENERATING VARIABLES FOR ANALYSIS
+. *-------------------------------------------------------------------------------
+. * Converting date to numeric dates
+. gen date1 = date(date,"YMD")
+
+. 
+. * Converting date to numeric dates
+. format date1 %td
+
+. gen month = month(date1)
+
+. gen year = year(date1)
+
+. 
+. * Creating some variables for future use
+. egen new_deaths_smoothed_avg = mean(new_deaths_smoothed_per_million), by (location month year)
+(8,313 missing values generated)
+
+. egen location_group = group(location)
+
+. 
+. * Creating a country average stringency_index for each month
+. egen stringency_monthly=mean(stringency_index), by(location month year)
+(24,674 missing values generated)
+
+. 
+. * Vaccination rate variable generation
+. gen vac_rate = people_vaccinated_per_hundred/100
+(103,373 missing values generated)
+
+. 
+. 
+. *-------------------------------------------------------------------------------
+. * STRINGENCY APPROACH WITH STATA'S didregress FUNCTION 
+. *-------------------------------------------------------------------------------
+. preserve
+
+.         egen stringency_yearly=mean(stringency_index), by(location year)
+(24,064 missing values generated)
+
+.         drop if missing(stringency_yearly)
+(24,064 observations deleted)
+
+.         gen new_treated1 = (stringency_yearly>50) & !missing(stringency_yearly)
+
+. 
+.         gen new_time = .
+(113,775 missing values generated)
+
+.         replace new_time=0 if month == 6 & year==2020
+(5,160 real changes made)
+
+.         replace new_time=1 if month == 3 & year==2021
+(5,552 real changes made)
+
+.         
+.         drop if missing(new_time)
+(103,063 observations deleted)
+
+.         drop if missing(new_treated)
+(0 observations deleted)
+
+.         
+.         eststo didregress_smoothed_string: didregress (new_deaths_smoothed_per_million) (new_treated1), group(location_group) time(new_time)
+
+Number of groups and treatment time
+
+Time variable: new_time
+Control:       new_treated1 = 0
+Treatment:     new_treated1 = 1
+-----------------------------------
+             |   Control  Treatment
+-------------+---------------------
+Group        |
+location_g~p |        29        145
+-------------+---------------------
+Time         |
+     Minimum |         0          0
+     Maximum |         1          1
+-----------------------------------
+
+Difference-in-differences regression                    Number of obs = 10,554
+Data type: Repeated cross-sectional
+
+                       (Std. err. adjusted for 174 clusters in location_group)
+------------------------------------------------------------------------------
+             |               Robust
+new_deaths.. | Coefficient  std. err.      t    P>|t|     [95% conf. interval]
+-------------+----------------------------------------------------------------
+ATET         |
+new_treated1 |
+   (1 vs 0)  |   -.280083   .4605353    -0.61   0.544    -1.189074    .6289085
+------------------------------------------------------------------------------
+Note: ATET estimate adjusted for group effects and time effects.
+
+.         eststo didregress_total_strin: didregress (total_deaths_per_million) (new_treated1), group(location_group) time(new_time)
+
+Number of groups and treatment time
+
+Time variable: new_time
+Control:       new_treated1 = 0
+Treatment:     new_treated1 = 1
+-----------------------------------
+             |   Control  Treatment
+-------------+---------------------
+Group        |
+location_g~p |        26        143
+-------------+---------------------
+Time         |
+     Minimum |         0          0
+     Maximum |         1          1
+-----------------------------------
+
+Difference-in-differences regression                     Number of obs = 9,969
+Data type: Repeated cross-sectional
+
+                       (Std. err. adjusted for 169 clusters in location_group)
+------------------------------------------------------------------------------
+             |               Robust
+total_deat~n | Coefficient  std. err.      t    P>|t|     [95% conf. interval]
+-------------+----------------------------------------------------------------
+ATET         |
+new_treated1 |
+   (1 vs 0)  |   7.941956   82.95718     0.10   0.924    -155.8309    171.7148
+------------------------------------------------------------------------------
+Note: ATET estimate adjusted for group effects and time effects.
+
+.         esttab didregress_total_strin didregress_smoothed_string using "didregress_stringency.rtf", mtitles("Total Deaths Per Million" "New Deaths Smoothed Per Million") replace l
+> abel se star(* 0.10 ** 0.05 *** 0.01)
+(output written to didregress_stringency.rtf)
+
+. restore
+
+. 
+. *-------------------------------------------------------------------------------
+. * VACCINATION APPROACH WITH STATA'S didregress FUNCTION 
+. *-------------------------------------------------------------------------------
+. 
+. preserve
+
+.         egen vaccine_monthly=mean(vac_rate), by(location month) 
+(19,777 missing values generated)
+
+.         drop if missing(vaccine_monthly)
+(19,777 observations deleted)
+
+.         gen treated_vax1 = (vaccine_monthly>0.5) & !missing(vaccine_monthly)
+
+.         
+.         gen new_time = .
+(118,062 missing values generated)
+
+.         replace new_time=0 if month == 3 & year==2021
+(5,582 real changes made)
+
+.         replace new_time=1 if month == 11 & year==2021
+(6,361 real changes made)
+
+.         
+.         drop if missing(new_time)
+(106,119 observations deleted)
+
+.         drop if missing(treated_vax1)
+(0 observations deleted)
+
+.         
+.         eststo didregress_smoothed_vax: didregress (new_deaths_smoothed_per_million) (treated_vax1), group(location_group) time(new_time)
+
+Number of groups and treatment time
+
+Time variable: new_time
+Control:       treated_vax1 = 0
+Treatment:     treated_vax1 = 1
+-----------------------------------
+             |   Control  Treatment
+-------------+---------------------
+Group        |
+location_g~p |       107         92
+-------------+---------------------
+Time         |
+     Minimum |         0          0
+     Maximum |         1          1
+-----------------------------------
+
+Difference-in-differences regression                    Number of obs = 10,962
+Data type: Repeated cross-sectional
+
+                       (Std. err. adjusted for 199 clusters in location_group)
+------------------------------------------------------------------------------
+             |               Robust
+new_deaths.. | Coefficient  std. err.      t    P>|t|     [95% conf. interval]
+-------------+----------------------------------------------------------------
+ATET         |
+treated_vax1 |
+   (1 vs 0)  |   -1.09274   .5944109    -1.84   0.068    -2.264929    .0794484
+------------------------------------------------------------------------------
+Note: ATET estimate adjusted for group effects and time effects.
+
+.         eststo didregress_total_vax: didregress (total_deaths_per_million) (treated_vax1), group(location_group) time(new_time)
+
+Number of groups and treatment time
+
+Time variable: new_time
+Control:       treated_vax1 = 0
+Treatment:     treated_vax1 = 1
+-----------------------------------
+             |   Control  Treatment
+-------------+---------------------
+Group        |
+location_g~p |       105         90
+-------------+---------------------
+Time         |
+     Minimum |         0          0
+     Maximum |         1          1
+-----------------------------------
+
+Difference-in-differences regression                    Number of obs = 10,710
+Data type: Repeated cross-sectional
+
+                       (Std. err. adjusted for 195 clusters in location_group)
+------------------------------------------------------------------------------
+             |               Robust
+total_deat~n | Coefficient  std. err.      t    P>|t|     [95% conf. interval]
+-------------+----------------------------------------------------------------
+ATET         |
+treated_vax1 |
+   (1 vs 0)  |  -43.95798   83.34868    -0.53   0.599    -208.3439    120.4279
+------------------------------------------------------------------------------
+Note: ATET estimate adjusted for group effects and time effects.
+
+.         esttab didregress_smoothed_vax didregress_total_vax using "didregress_vaccination.rtf", replace
+(output written to didregress_vaccination.rtf)
+
+. restore
+
+. 
+end of do-file
+
+. log close
+      name:  <unnamed>
+       log:  C:\Users\shash\OneDrive - University of Toronto\Desktop\4th Year\Courses\ECO372\to send\ECO372 Final Paper Log File.log
+  log type:  text
+ closed on:  20 Dec 2021, 22:16:55
+-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
